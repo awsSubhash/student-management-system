@@ -191,7 +191,7 @@
                 <input type="date" class="form-control" id="enrolment_date" required>
               </div>
               <div class="col-md-6">
-                <label class="form-label">Course Fee *</label>
+                <label class="form-label">Course Fee (one-time) *</label>
                 <input type="number" class="form-control" id="course_fee" min="0" step="0.01" required>
               </div>
               <div class="col-md-6">
@@ -199,15 +199,26 @@
                 <input type="number" class="form-control" id="discount" min="0" step="0.01" value="0">
               </div>
               <div class="col-md-6">
-                <label class="form-label">Monthly Fee (optional)</label>
+                <label class="form-label">Monthly Fee *</label>
                 <input type="number" class="form-control" id="monthly_fee" min="0" step="0.01" value="0"
-                       placeholder="0 = no recurring billing">
+                       placeholder="Base monthly rate">
                 <small style="color:var(--text-muted);font-size:.72rem">
-                  Enables automatic monthly fee invoices
+                  Cycle amount = Monthly × Cycle
                 </small>
               </div>
               <div class="col-md-6">
-                <label class="form-label">Final Amount</label>
+                <label class="form-label">Fee Cycle *</label>
+                <select class="form-select" id="fee_cycle" required>
+                  <option value="3">3 Months</option>
+                  <option value="6">6 Months</option>
+                  <option value="10">10 Months</option>
+                </select>
+                <small style="color:var(--text-muted);font-size:.72rem">
+                  Pending invoice created for this cycle. Next due after same date.
+                </small>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Final Amount (one-time)</label>
                 <input type="text" class="form-control" id="final_amount" readonly
                        style="font-weight:800;color:var(--success);background:var(--surface-2)">
               </div>

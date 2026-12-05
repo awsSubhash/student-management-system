@@ -120,7 +120,7 @@ async function loadEnrolments() {
         <td style="color:var(--text-muted)">${formatDate(e.enrolment_date)}</td>
         <td>
           ${e.monthly_fee > 0
-            ? `<span style="font-weight:600;color:var(--primary)">${formatCurrency(e.monthly_fee)}/mo</span>`
+            ? `<span style="font-weight:600;color:var(--primary)">${formatCurrency(e.monthly_fee)} × ${e.fee_cycle || 3}m</span>`
             : '<span style="color:var(--text-muted)">—</span>'}
         </td>
         <td style="font-weight:700">${formatCurrency(e.final_amount)}</td>
@@ -145,6 +145,7 @@ async function openEnrolModal() {
   selectedStudent = null;
   document.getElementById('enrolForm').reset();
   document.getElementById('monthly_fee').value = 0;
+  document.getElementById('fee_cycle').value = '3';
   document.getElementById('selectedStudent').innerHTML = '';
   document.getElementById('studentSearch').value = '';
   document.getElementById('studentResults').classList.add('d-none');
@@ -182,7 +183,7 @@ async function onCourseChange(e) {
 
   const opt = e.target.selectedOptions[0];
   document.getElementById('monthly_fee').value = opt.dataset.monthly_fee || 0;
-  document.getElementById('course_fee').value = 0; // Reset upfront fee
+  document.getElementById('course_fee').value = 0;
   recalcAmount();
 
   batchSel.disabled = true;
@@ -232,6 +233,7 @@ async function saveEnrolment(e) {
   const fee = parseFloat(document.getElementById('course_fee').value) || 0;
   const discount = parseFloat(document.getElementById('discount').value) || 0;
   const monthlyFee = parseFloat(document.getElementById('monthly_fee').value) || 0;
+  const feeCycle = parseInt(document.getElementById('fee_cycle').value, 10) || 3;
 
   const fail = (msg) => {
     errBox.textContent = msg;
@@ -257,7 +259,8 @@ async function saveEnrolment(e) {
         enrolment_date: enrolmentDate,
         course_fee: fee,
         discount,
-        monthly_fee: monthlyFee
+        monthly_fee: monthlyFee,
+        fee_cycle: feeCycle
       }
     });
     const feeMsg = res.fees_generated > 0 ? ` · ${res.fees_generated} invoice(s) generated` : '';

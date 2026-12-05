@@ -81,7 +81,8 @@
             <!-- Left: Input Form -->
             <div class="col-md-6 border-end">
               <h6 id="modalStudentName" class="mb-3" style="font-weight:800">Student Name</h6>
-              
+              <div id="outstandingHint"></div>
+
               <div class="mb-3">
                 <label class="form-label">Payment For (Months)</label>
                 <select class="form-select" id="feeMonths">
@@ -112,7 +113,10 @@
               <div class="row g-2 mb-3">
                 <div class="col-6">
                   <select class="form-select" id="payMode">
-                    <option>UPI</option><option>CASH</option><option>CARD</option><option>BANK_TRANSFER</option>
+                    <option>UPI</option>
+                    <option>CASH</option>
+                    <option>CARD</option>
+                    <option>BANK_TRANSFER</option>
                   </select>
                 </div>
                 <div class="col-6">
