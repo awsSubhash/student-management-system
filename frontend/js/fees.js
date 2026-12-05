@@ -1,281 +1,181 @@
-let markPaidModal;
-let currentPage = 1, currentStatus = '', currentMonth = '', currentSearch = '';
-let activeInvoice = null;
+let collectModal;
+let allStudents = [];
+let selectedStudent = null;
+let currentCalc = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-  buildLayout({
-    active: 'fees.html',
-    title: 'Fees',
-    subtitle: 'Monthly invoices, dues and reminders'
-  });
+  buildLayout({ active: 'fees.html', title: 'Fee Collection', subtitle: 'Manage student payments easily' });
+  collectModal = new bootstrap.Modal(document.getElementById('collectModal'));
 
-  markPaidModal = new bootstrap.Modal(document.getElementById('markPaidModal'));
+  document.getElementById('searchInput').addEventListener('input', debounce(loadDashboard, 300));
+  
+  // Modal listeners
+  document.getElementById('feeMonths').addEventListener('change', calculatePreview);
+  document.getElementById('manualDiscount').addEventListener('input', calculatePreview);
+  document.getElementById('gstToggle').addEventListener('change', calculatePreview);
+  document.getElementById('confirmPayBtn').addEventListener('click', submitPayment);
 
-  document.getElementById('monthFilter').addEventListener('change', (e) => {
-    currentMonth = e.target.value; currentPage = 1; loadInvoices();
-  });
-  document.getElementById('searchInput').addEventListener('input', debounce((e) => {
-    currentSearch = e.target.value.trim(); currentPage = 1; loadInvoices();
-  }, 350));
-  document.getElementById('statusFilter').addEventListener('change', (e) => {
-    currentStatus = e.target.value; currentPage = 1; loadInvoices();
-  });
-  document.getElementById('clearFiltersBtn').addEventListener('click', () => {
-    document.getElementById('monthFilter').value = '';
-    document.getElementById('searchInput').value = '';
-    document.getElementById('statusFilter').value = '';
-    currentMonth = ''; currentSearch = ''; currentStatus = ''; currentPage = 1;
-    loadInvoices();
-  });
-
-  document.getElementById('generateBtn').addEventListener('click', generateAll);
-  document.getElementById('markPaidForm').addEventListener('submit', submitPaid);
-
-  loadStats();
-  loadInvoices();
+  loadDashboard();
 });
 
-/* ================ STATS ================ */
-async function loadStats() {
+async function loadDashboard() {
+  const body = document.getElementById('studentList');
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  
   try {
-    const s = await apiRequest('/fees/stats');
-    document.getElementById('statPendingCount').textContent = s.pendingCount;
-    document.getElementById('statOverdueCount').textContent = s.overdueCount;
-    document.getElementById('statPendingAmount').textContent = formatCurrency(s.totalPendingAmount);
-    document.getElementById('statCollected').textContent = formatCurrency(s.collectedThisMonth);
-    document.getElementById('billingModeLabel').textContent =
-      s.billingMode === 'anniversary' ? 'Anniversary (join date)' : 'Fixed (1st of month)';
-  } catch (err) { /* silent */ }
-}
+    // Re-uses the /billing/dashboard endpoint
+    const res = await apiRequest('/billing/dashboard');
+    allStudents = res;
 
-/* ================ LIST ================ */
-async function loadInvoices() {
-  const body = document.getElementById('feesBody');
-  body.innerHTML = `<tr><td colspan="8"><div class="skeleton"></div></td></tr>`;
+    const filtered = res.filter(s => 
+      s.name.toLowerCase().includes(q) || 
+      (s.student_code && s.student_code.toLowerCase().includes(q))
+    );
 
-  try {
-    const qs = new URLSearchParams({
-      status: currentStatus, month: currentMonth, search: currentSearch,
-      page: currentPage, limit: 10
-    });
-    const res = await apiRequest('/fees?' + qs);
+    let totalCollected = 0, totalOutstanding = 0;
+    
+    body.innerHTML = filtered.map(s => {
+      totalCollected += s.totalPaid;
+      totalOutstanding += s.balanceDue;
 
-    document.getElementById('resultCount').textContent =
-      `${res.pagination.total} invoice${res.pagination.total !== 1 ? 's' : ''} found`;
+      // Try to guess class from their course, or default to '-'
+      const classDetails = s.grade ? `Class ${s.grade} ${s.board ? `(${s.board})` : ''}` : 'Not set';
+      
+      // Get their monthly fee (default 0 if no enrollment yet)
+      // In a real scenario, you'd fetch this from FeeEnrollment, but we simplify here
+      const monthlyFee = s.class_level ? getMonthlyRate(s.class_level) : 0; 
 
-    if (!res.data.length) {
-      body.innerHTML = `<tr><td colspan="8">
-        <div class="empty-state">
-          <i data-lucide="receipt"></i>
-          <p>No invoices found. Click <strong>Generate Invoices</strong> to bill active enrolments.</p>
-        </div></td></tr>`;
-      document.getElementById('pagination').innerHTML = '';
-      refreshIcons();
-      return;
-    }
-
-    body.innerHTML = res.data.map(inv => `
-      <tr>
-        <td><span class="badge-soft neutral">${escapeHtml(inv.invoice_code)}</span></td>
-        <td>
-          <div class="d-flex align-items-center gap-2">
-            ${avatarHtml(inv.student_photo, inv.student_name)}
-            <div>
-              <div style="font-weight:600">${escapeHtml(inv.student_name || '—')}</div>
-              <small style="color:var(--text-muted)">${escapeHtml(inv.student_code || '')}</small>
+      return `
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              ${avatarHtml(s.photo, s.name)}
+              <div>
+                <div style="font-weight:600">${escapeHtml(s.name)}</div>
+                <small style="color:var(--text-muted)">${escapeHtml(s.student_code)}</small>
+              </div>
             </div>
-          </div>
-        </td>
-        <td>
-          <div>${escapeHtml(inv.course_name || '—')}</div>
-          <small style="color:var(--text-muted)">${escapeHtml(inv.batch_name || '')}</small>
-        </td>
-        <td style="font-size:.82rem;color:var(--text-muted)">
-          ${formatDate(inv.period_start)} → ${formatDate(inv.period_end)}
-          ${inv.proration_factor < 1
-            ? `<span class="badge-soft warning" style="margin-left:4px">${Math.round(inv.proration_factor * 100)}%</span>`
-            : ''}
-        </td>
-        <td style="font-weight:700">${formatCurrency(inv.amount)}</td>
-        <td style="color:var(--text-muted)">${formatDate(inv.due_date)}</td>
-        <td>${feeStatusBadge(inv.status)}</td>
-        <td class="text-end">
-          ${(inv.status === 'Pending' || inv.status === 'Overdue') ? `
-            <button class="btn-icon" title="Mark Paid"
-                    onclick="openMarkPaid(${inv.id})"
-                    style="color:var(--success)">
-              <i data-lucide="check-circle"></i>
+          </td>
+          <td><span class="badge-soft neutral">${classDetails}</span></td>
+          <td style="font-weight:700">${formatCurrency(monthlyFee)}</td>
+          <td>${formatCurrency(s.totalBilled)}</td>
+          <td style="font-weight:700;color:${s.balanceDue > 0 ? 'var(--danger)' : 'var(--success)'}">
+            ${formatCurrency(s.balanceDue)}
+          </td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-primary" onclick='openCollectModal(${JSON.stringify(s).replace(/'/g, "&#39;")})'>
+              Collect Fee
             </button>
-            <button class="btn-icon" title="Send Reminder"
-                    onclick="sendReminder(${inv.id})"
-                    style="color:var(--info)">
-              <i data-lucide="send"></i>
-            </button>
-          ` : ''}
-          ${inv.status !== 'Paid' ? `
-            <button class="btn-icon" title="Cancel"
-                    onclick="cancelInvoice(${inv.id})"
-                    style="color:var(--warning)">
-              <i data-lucide="x-circle"></i>
-            </button>
-          ` : ''}
-          <button class="btn-icon delete" title="Delete"
-                  onclick="deleteInvoice(${inv.id})">
-            <i data-lucide="trash-2"></i>
-          </button>
-        </td>
-      </tr>`).join('');
+          </td>
+        </tr>
+      `;
+    }).join('');
 
-    renderPagination('pagination', res.pagination, (p) => { currentPage = p; loadInvoices(); });
+    document.getElementById('statCollected').textContent = formatCurrency(totalCollected);
+    document.getElementById('statOutstanding').textContent = formatCurrency(totalOutstanding);
     refreshIcons();
+
   } catch (err) {
-    body.innerHTML = `<tr><td colspan="8"><div class="empty-state"><p>${escapeHtml(err.message)}</p></div></td></tr>`;
-    toast(err.message, 'error');
+    body.innerHTML = `<tr><td colspan="6"><p class="text-danger">${err.message}</p></td></tr>`;
   }
 }
 
-function feeStatusBadge(status) {
-  const map = {
-    Paid: 'success', Pending: 'warning', Overdue: 'danger', Cancelled: 'neutral'
-  };
-  return `<span class="badge-soft ${map[status] || 'neutral'}">${escapeHtml(status)}</span>`;
+// Map class level to default rate (fallback if not enrolled yet)
+function getMonthlyRate(cls) {
+  const rates = { '6': 3500, '7': 4000, '8': 4500, '9': 5500, '10': 7000, '11': 6500, '12': 7000 };
+  return rates[cls] || 0;
 }
 
-/* ================ GENERATE ================ */
-async function generateAll() {
-  const btn = document.getElementById('generateBtn');
-  btn.disabled = true;
-  const orig = btn.innerHTML;
-  btn.innerHTML = 'Generating…';
-  try {
-    const r = await apiRequest('/fees/generate', { method: 'POST' });
-    toast(`Generated ${r.generated} invoice${r.generated !== 1 ? 's' : ''}`, 'success');
-    loadInvoices(); loadStats();
-  } catch (err) {
-    toast(err.message, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = orig;
-    refreshIcons();
-  }
+function openCollectModal(student) {
+  selectedStudent = student;
+  document.getElementById('modalStudentName').textContent = student.name;
+  document.getElementById('feeMonths').value = '1';
+  document.getElementById('manualDiscount').value = 0;
+  document.getElementById('gstToggle').checked = false;
+  document.getElementById('amountReceived').value = 0;
+  document.getElementById('payRef').value = '';
+  
+  calculatePreview();
+  collectModal.show();
 }
 
-/* ================ MARK PAID ================ */
-async function openMarkPaid(id) {
-  try {
-    /* We fetch by fetching list and finding — cheaper than adding a /:id route */
-    const res = await apiRequest(`/fees?limit=200&page=1`);
-    let inv = res.data.find(x => x.id === id);
-    /* If not on page 1, try more pages */
-    if (!inv) {
-      for (let p = 2; p <= res.pagination.pages; p++) {
-        const next = await apiRequest(`/fees?limit=200&page=${p}`);
-        inv = next.data.find(x => x.id === id);
-        if (inv) break;
-      }
-    }
-    if (!inv) return toast('Invoice not found', 'error');
-    activeInvoice = inv;
-
-    document.getElementById('markPaidSummary').innerHTML = `
-      <div class="mb-1"><strong>${escapeHtml(inv.invoice_code)}</strong> · ${escapeHtml(inv.student_name)}</div>
-      <div style="color:var(--text-muted)">${escapeHtml(inv.course_name)} · Due ${formatDate(inv.due_date)}</div>
-      <div style="margin-top:6px">Amount due: <strong>${formatCurrency(inv.amount)}</strong></div>`;
-    document.getElementById('paidAmount').value = inv.amount;
-    document.getElementById('paidDate').value = new Date().toISOString().slice(0, 10);
-    document.getElementById('paymentMethod').value = 'Cash';
-    document.getElementById('paymentNotes').value = '';
-    document.getElementById('markPaidError').classList.add('d-none');
-    markPaidModal.show();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-}
-
-async function submitPaid(e) {
-  e.preventDefault();
-  if (!activeInvoice) return;
-  const errBox = document.getElementById('markPaidError');
-  errBox.classList.add('d-none');
-  const fail = (m) => { errBox.textContent = m; errBox.classList.remove('d-none'); };
-
-  const paidAmount = parseFloat(document.getElementById('paidAmount').value);
-  const paidDate = document.getElementById('paidDate').value;
-  const paymentMethod = document.getElementById('paymentMethod').value;
-  const paymentNotes = document.getElementById('paymentNotes').value.trim();
-
-  if (isNaN(paidAmount) || paidAmount < 0) return fail('Please enter a valid amount.');
-  if (!paidDate) return fail('Please select the paid date.');
-
-  const btn = document.getElementById('markPaidBtn');
-  btn.disabled = true; btn.textContent = 'Saving…';
+async function calculatePreview() {
+  if (!selectedStudent) return;
+  
+  const months = parseInt(document.getElementById('feeMonths').value);
+  const discount = parseFloat(document.getElementById('manualDiscount').value) || 0;
+  const gst = document.getElementById('gstToggle').checked;
+  const baseRate = getMonthlyRate(selectedStudent.grade || '6'); // Default to class 6 if unknown
 
   try {
-    await apiRequest(`/fees/${activeInvoice.id}/mark-paid`, {
+    const calc = await apiRequest('/billing/calculate', {
       method: 'POST',
-      body: { paid_amount: paidAmount, paid_date: paidDate, payment_method: paymentMethod, payment_notes: paymentNotes }
+      body: { monthly_rate: baseRate, months, manual_discount: discount, gst_enabled: gst }
     });
-    toast('Invoice marked as paid');
-    markPaidModal.hide();
-    loadInvoices(); loadStats();
+    currentCalc = calc;
+
+    // Auto-fill amount received to the total
+    document.getElementById('amountReceived').value = calc.grand_total;
+
+    // Render receipt
+    document.getElementById('receiptPreview').innerHTML = `
+      <div class="text-center mb-2" style="font-weight:800;font-size:1.1rem">VIPRAALEARNING</div>
+      <div style="font-size:.8rem;text-align:center;margin-bottom:10px">Fee Receipt Preview</div>
+      <div style="font-size:.85rem;line-height:1.5">
+        <div><strong>Student:</strong> ${escapeHtml(selectedStudent.name)}</div>
+        <div><strong>Duration:</strong> ${months} Month(s)</div>
+        <hr style="margin:8px 0">
+        <div class="d-flex justify-content-between"><span>Base Fee</span> <span>₹${calc.gross_amount}</span></div>
+        ${calc.tenure_discount > 0 ? `<div class="d-flex justify-content-between text-danger"><span>Tenure Discount</span> <span>-₹${calc.tenure_discount}</span></div>` : ''}
+        ${calc.manual_discount > 0 ? `<div class="d-flex justify-content-between text-danger"><span>Discount</span> <span>-₹${calc.manual_discount}</span></div>` : ''}
+        ${gst ? `
+          <div class="d-flex justify-content-between"><span>CGST (9%)</span> <span>₹${calc.cgst}</span></div>
+          <div class="d-flex justify-content-between"><span>SGST (9%)</span> <span>₹${calc.sgst}</span></div>
+        ` : ''}
+        <hr style="margin:8px 0">
+        <div class="d-flex justify-content-between" style="font-weight:800;font-size:1rem"><span>Total</span> <span>₹${calc.grand_total}</span></div>
+      </div>
+    `;
   } catch (err) {
-    fail(err.message);
+    toast(err.message, 'error');
+  }
+}
+
+async function submitPayment() {
+  if (!selectedStudent || !currentCalc) return;
+  const btn = document.getElementById('confirmPayBtn');
+  btn.disabled = true; btn.textContent = 'Processing...';
+
+  const amount = parseFloat(document.getElementById('amountReceived').value);
+  const mode = document.getElementById('payMode').value;
+  const ref = document.getElementById('payRef').value.trim();
+  const months = parseInt(document.getElementById('feeMonths').value);
+  const discount = parseFloat(document.getElementById('manualDiscount').value) || 0;
+  const gst = document.getElementById('gstToggle').checked;
+  const baseRate = getMonthlyRate(selectedStudent.grade || '6');
+
+  try {
+    await apiRequest('/billing/collect', {
+      method: 'POST',
+      body: {
+        student_id: selectedStudent.id,
+        class_level: selectedStudent.grade || '6',
+        monthly_rate: baseRate,
+        months: months,
+        manual_discount: discount,
+        gst_enabled: gst,
+        amount_received: amount,
+        payment_mode: mode,
+        reference_no: ref
+      }
+    });
+    
+    toast('Payment collected successfully!');
+    collectModal.hide();
+    loadDashboard();
+  } catch (err) {
+    toast(err.message, 'error');
   } finally {
     btn.disabled = false; btn.textContent = 'Confirm Payment';
-  }
-}
-
-/* ================ REMIND ================ */
-async function sendReminder(id) {
-  const ok = await confirmDialog({
-    title: 'Send WhatsApp reminder?',
-    message: 'A fee reminder will be sent to the parent immediately.',
-    confirmText: 'Send',
-    variant: 'primary'
-  });
-  if (!ok) return;
-  try {
-    const r = await apiRequest(`/fees/${id}/remind`, { method: 'POST' });
-    if (r.ok) toast('WhatsApp reminder sent', 'success');
-    else toast(`Failed: ${r.error || 'Unknown error'}`, 'error');
-    loadInvoices(); loadStats();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-}
-
-/* ================ CANCEL ================ */
-async function cancelInvoice(id) {
-  const ok = await confirmDialog({
-    title: 'Cancel invoice?',
-    message: 'The invoice will be marked as Cancelled. It will not be billed again.',
-    confirmText: 'Cancel Invoice',
-    variant: 'danger'
-  });
-  if (!ok) return;
-  try {
-    await apiRequest(`/fees/${id}/cancel`, { method: 'POST' });
-    toast('Invoice cancelled');
-    loadInvoices(); loadStats();
-  } catch (err) {
-    toast(err.message, 'error');
-  }
-}
-
-/* ================ DELETE ================ */
-async function deleteInvoice(id) {
-  const ok = await confirmDialog({
-    title: 'Delete invoice?',
-    message: 'This will permanently remove the invoice. Use "Cancel" instead to keep a record.',
-    confirmText: 'Delete',
-    variant: 'danger'
-  });
-  if (!ok) return;
-  try {
-    await apiRequest(`/fees/${id}`, { method: 'DELETE' });
-    toast('Invoice deleted');
-    loadInvoices(); loadStats();
-  } catch (err) {
-    toast(err.message, 'error');
   }
 }

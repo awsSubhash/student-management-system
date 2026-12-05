@@ -8,7 +8,10 @@ const NAV_ITEMS = [
   { href: 'batches.html',    icon: 'layers',           label: 'Batches' },
   { href: 'enrolments.html', icon: 'clipboard-list',   label: 'Enrolments' },
   { href: 'attendance.html', icon: 'calendar-check',   label: 'Attendance' },
-  { href: 'fees.html',       icon: 'receipt',          label: 'Fees' }
+  
+  // Simplified Fee Management
+  { href: 'fees.html',       icon: 'credit-card',      label: 'Fee Collection' },
+  { href: 'fee-master.html', icon: 'settings',         label: 'Fee Master (Rates)' }
 ];
 
 function applyTheme(theme) {

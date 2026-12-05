@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>New Enrollment · vipraalearning</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .receipt-box { font-family: 'Courier New', Courier, monospace; background: #fff; padding: 20px; border: 1px dashed #ccc; color: #000; }
+    [data-bs-theme="dark"] .receipt-box { background: #1e1e1e; color: #eee; border-color: #444; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-wrapper">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="row g-4">
+        
+        <!-- Left: Form -->
+        <div class="col-lg-6">
+          <div class="card p-4 fade-up">
+            <h6 class="mb-4">Student Enrollment</h6>
+            
+            <div class="mb-3">
+              <label class="form-label">Select Student *</label>
+              <div class="position-relative">
+                <input type="text" class="form-control" id="studentSearch" placeholder="Type name or code…" autocomplete="off">
+                <div id="studentResults" class="d-none position-absolute w-100 mt-1" style="z-index:20;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);max-height:200px;overflow-y:auto"></div>
+              </div>
+              <div id="selectedStudent" class="mt-2"></div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">Academic Year *</label>
+                <input type="text" class="form-control" id="academicYear" value="2025-2026">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Start Date *</label>
+                <input type="date" class="form-control" id="startDate">
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">Class *</label>
+                <select class="form-select" id="classSelect">
+                  <option value="">Select</option>
+                  <option value="6">Class 6</option><option value="7">Class 7</option><option value="8">Class 8</option>
+                  <option value="9">Class 9</option><option value="10">Class 10</option>
+                  <option value="11">Class 11</option><option value="12">Class 12</option>
+                </select>
+              </div>
+              <div class="col-md-6" id="boardWrap" style="display:none">
+                <label class="form-label">Board *</label>
+                <select class="form-select" id="boardSelect">
+                  <option value="">Select</option>
+                  <option value="CBSE">CBSE</option><option value="ICSE">ICSE</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mb-3" id="subjectsWrap" style="display:none">
+              <label class="form-label">Subjects *</label>
+              <div class="d-flex flex-wrap gap-3">
+                <div class="form-check"><input class="form-check-input subj-cb" type="checkbox" value="Physics" id="subP"><label class="form-check-label" for="subP">Physics</label></div>
+                <div class="form-check"><input class="form-check-input subj-cb" type="checkbox" value="Chemistry" id="subC"><label class="form-check-label" for="subC">Chemistry</label></div>
+                <div class="form-check"><input class="form-check-input subj-cb" type="checkbox" value="Maths" id="subM"><label class="form-check-label" for="subM">Maths</label></div>
+                <div class="form-check"><input class="form-check-input subj-cb" type="checkbox" value="Biology" id="subB"><label class="form-check-label" for="subB">Biology</label></div>
+              </div>
+            </div>
+
+            <hr>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label">Tenure *</label>
+                <select class="form-select" id="tenureSelect">
+                  <option value="3M">3 Months (0% disc)</option>
+                  <option value="6M">6 Months (5% disc)</option>
+                  <option value="FULL">10 Months (8% disc)</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Manual Scholarship (₹)</label>
+                <input type="number" class="form-control" id="scholarshipInput" value="0" min="0">
+              </div>
+            </div>
+
+            <div class="form-check form-switch mb-4">
+              <input class="form-check-input" type="checkbox" id="gstToggle">
+              <label class="form-check-label" for="gstToggle">Apply 18% GST (9% CGST + 9% SGST)</label>
+            </div>
+
+            <button class="btn btn-primary w-100" id="enrollBtn" disabled>Confirm & Generate Invoice</button>
+          </div>
+        </div>
+
+        <!-- Right: Live Calculator / Invoice Preview -->
+        <div class="col-lg-6">
+          <div class="card p-4 fade-up" id="calcCard" style="display:none">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="mb-0">Fee Breakdown</h6>
+              <button class="btn btn-sm btn-light border" onclick="window.print()">
+                <i data-lucide="printer" style="width:14px;height:14px;vertical-align:-2px"></i> Print
+              </button>
+            </div>
+            
+            <div class="receipt-box" id="receiptBox">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    let selectedStudent = null;
+    let currentPlan = null;
+    let currentCalc = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      buildLayout({ active: 'billing.html', title: 'New Enrollment', subtitle: 'Fee Calculator & Billing' });
+      document.getElementById('startDate').value = new Date().toISOString().slice(0, 10);
+      
+      // Student Search
+      document.getElementById('studentSearch').addEventListener('input', debounce(async (e) => {
+        const q = e.target.value.trim();
+        const box = document.getElementById('studentResults');
+        if (!q) { box.classList.add('d-none'); return; }
+        try {
+          const res = await apiRequest(`/students?search=${encodeURIComponent(q)}&status=Active&limit=5`);
+          box.innerHTML = res.data.map(s => `
+            <div class="student-opt p-2 border-bottom" style="cursor:pointer" data-id="${s.id}" data-name="${escapeHtml(s.name)}">
+              <div style="font-weight:600;font-size:.86rem">${escapeHtml(s.name)}</div>
+              <small class="text-muted">${escapeHtml(s.student_code)}</small>
+            </div>
+          `).join('');
+          box.classList.remove('d-none');
+          box.querySelectorAll('.student-opt').forEach(opt => {
+            opt.onclick = () => {
+              selectedStudent = { id: parseInt(opt.dataset.id), name: opt.dataset.name };
+              document.getElementById('studentSearch').value = selectedStudent.name;
+              document.getElementById('selectedStudent').innerHTML = `<span class="badge-soft success">${escapeHtml(selectedStudent.name)}</span>`;
+              box.classList.add('d-none');
+              checkForm();
+            };
+          });
+        } catch {}
+      }, 300));
+
+      // Form Changes
+      document.getElementById('classSelect').addEventListener('change', onClassChange);
+      document.getElementById('boardSelect').addEventListener('change', resolvePlan);
+      document.querySelectorAll('.subj-cb').forEach(cb => cb.addEventListener('change', resolvePlan));
+      
+      document.getElementById('tenureSelect').addEventListener('change', calculate);
+      document.getElementById('scholarshipInput').addEventListener('input', calculate);
+      document.getElementById('gstToggle').addEventListener('change', calculate);
+
+      document.getElementById('enrollBtn').addEventListener('click', submitEnrollment);
+    });
+
+    function checkForm() {
+      document.getElementById('enrollBtn').disabled = !(selectedStudent && currentPlan);
+    }
+
+    function onClassChange() {
+      const cls = document.getElementById('classSelect').value;
+      const boardWrap = document.getElementById('boardWrap');
+      const subjectsWrap = document.getElementById('subjectsWrap');
+
+      if (['6','7','8'].includes(cls)) {
+        boardWrap.style.display = 'none';
+        subjectsWrap.style.display = 'none';
+      } else if (['9','10'].includes(cls)) {
+        boardWrap.style.display = 'block';
+        subjectsWrap.style.display = 'block';
+      } else if (['11','12'].includes(cls)) {
+        boardWrap.style.display = 'none';
+        subjectsWrap.style.display = 'block';
+      } else {
+        boardWrap.style.display = 'none';
+        subjectsWrap.style.display = 'none';
+      }
+      resolvePlan();
+    }
+
+    async function resolvePlan() {
+      const cls = document.getElementById('classSelect').value;
+      if (!cls) return;
+
+      const board = document.getElementById('boardSelect').value;
+      const subjects = Array.from(document.querySelectorAll('.subj-cb:checked')).map(cb => cb.value);
+
+      if (['9','10'].includes(cls) && !board) { currentPlan = null; checkForm(); return; }
+      if (['9','10','11','12'].includes(cls) && subjects.length === 0) { currentPlan = null; checkForm(); return; }
+
+      try {
+        const res = await apiRequest('/billing/resolve-plan', {
+          method: 'POST',
+          body: { class_level: cls, board, subjects }
+        });
+        currentPlan = res.plan;
+        document.getElementById('calcCard').style.display = 'block';
+        calculate();
+        checkForm();
+      } catch (err) {
+        currentPlan = null;
+        document.getElementById('calcCard').style.display = 'none';
+        checkForm();
+        // silent fail on dynamic selection
+      }
+    }
+
+    async function calculate() {
+      if (!currentPlan) return;
+      const tenure = document.getElementById('tenureSelect').value;
+      const scholarship = parseFloat(document.getElementById('scholarshipInput').value) || 0;
+      const gst = document.getElementById('gstToggle').checked;
+
+      try {
+        const calc = await apiRequest('/billing/calculate', {
+          method: 'POST',
+          body: { monthly_rate: currentPlan.monthly_rate, tenure_code: tenure, manual_scholarship: scholarship, gst_enabled: gst }
+        });
+        currentCalc = calc;
+        renderReceipt();
+      } catch (err) {}
+    }
+
+    function renderReceipt() {
+      if (!currentPlan || !currentCalc) return;
+      const box = document.getElementById('receiptBox');
+      
+      const subjectList = currentPlan.pricing_mode === 'FIXED' ? 'All Subjects' : 
+        Array.from(document.querySelectorAll('.subj-cb:checked')).map(cb => cb.value).join(', ');
+
+      box.innerHTML = `
+        <div class="text-center mb-4">
+          <h5>VIPRAALEARNING</h5>
+          <div style="font-size:.8rem">Fee Invoice Estimate</div>
+        </div>
+        <div style="font-size:.85rem;line-height:1.6">
+          <div><strong>Student:</strong> ${escapeHtml(selectedStudent?.name || '—')}</div>
+          <div><strong>Class:</strong> ${currentPlan.class_level} ${currentPlan.board !== 'ALL' ? `(${currentPlan.board})` : ''}</div>
+          <div><strong>Subjects:</strong> ${subjectList}</div>
+          <div><strong>Tenure:</strong> ${currentCalc.months} Months</div>
+          <hr style="border-color:#999">
+          
+          <div class="d-flex justify-content-between">
+            <span>Base Fee (${currentCalc.months} mo × ₹${currentPlan.monthly_rate})</span>
+            <span>₹${currentCalc.gross_amount.toFixed(2)}</span>
+          </div>
+          <div class="d-flex justify-content-between text-danger">
+            <span>Tenure Discount</span>
+            <span>-₹${currentCalc.tenure_discount.toFixed(2)}</span>
+          </div>
+          ${currentCalc.manual_scholarship > 0 ? `
+          <div class="d-flex justify-content-between text-danger">
+            <span>Scholarship</span>
+            <span>-₹${currentCalc.manual_scholarship.toFixed(2)}</span>
+          </div>` : ''}
+          
+          <hr style="border-color:#999">
+          <div class="d-flex justify-content-between">
+            <span>Taxable Amount</span>
+            <span>₹${currentCalc.taxable_amount.toFixed(2)}</span>
+          </div>
+          
+          ${currentPlan.gst_enabled ? `
+          <div class="d-flex justify-content-between">
+            <span>CGST (9%)</span>
+            <span>₹${currentCalc.cgst.toFixed(2)}</span>
+          </div>
+          <div class="d-flex justify-content-between">
+            <span>SGST (9%)</span>
+            <span>₹${currentCalc.sgst.toFixed(2)}</span>
+          </div>` : ''}
+          
+          <hr style="border-color:#999">
+          <div class="d-flex justify-content-between fw-bold" style="font-size:1.1rem">
+            <span>Grand Total</span>
+            <span>₹${currentCalc.grand_total.toFixed(2)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitEnrollment() {
+      if (!selectedStudent || !currentPlan) return;
+      const btn = document.getElementById('enrollBtn');
+      btn.disabled = true; btn.textContent = 'Processing…';
+
+      const tenure = document.getElementById('tenureSelect').value;
+      const discPct = tenure === '6M' ? 0.05 : tenure === 'FULL' ? 0.08 : 0;
+      const subjects = Array.from(document.querySelectorAll('.subj-cb:checked')).map(cb => cb.value);
+
+      try {
+        await apiRequest('/billing/enroll', {
+          method: 'POST',
+          body: {
+            student_id: selectedStudent.id,
+            academic_year: document.getElementById('academicYear').value,
+            class_level: currentPlan.class_level,
+            board: currentPlan.board,
+            selected_subjects: subjects,
+            locked_monthly_rate: currentPlan.monthly_rate,
+            tenure_code: tenure,
+            discount_pct: discPct,
+            gst_enabled: document.getElementById('gstToggle').checked,
+            manual_scholarship: parseFloat(document.getElementById('scholarshipInput').value) || 0,
+            start_date: document.getElementById('startDate').value
+          }
+        });
+        toast('Enrollment successful & Invoice generated!');
+        setTimeout(() => window.location.href = 'invoices.html', 1000);
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false; btn.textContent = 'Confirm & Generate Invoice';
+      }
+    }
+  </script>
+</body>
+</html>

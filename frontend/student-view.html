@@ -21,7 +21,7 @@
 
   <!-- ============ Edit Student Modal ============ -->
   <div class="modal fade" id="editStudentModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title">Edit Student</h5>
@@ -65,18 +65,62 @@
                 <input type="text" class="form-control" id="mobile" required maxlength="20">
               </div>
 
-              <div class="col-md-6">
-                <label class="form-label">Qualification</label>
-                <input type="text" class="form-control" id="qualification" maxlength="150">
+              <div class="col-md-4">
+                <label class="form-label">Grade</label>
+                <input type="text" class="form-control" id="grade" maxlength="50"
+                       placeholder="e.g. 8th / 10th / Grade 5">
               </div>
-              <div class="col-md-6">
+              <div class="col-md-4">
+                <label class="form-label">Board</label>
+                <select class="form-select" id="board">
+                  <option value="">Select</option>
+                  <option>CBSE</option>
+                  <option>ICSE</option>
+                  <option>State Board</option>
+                  <option>IB</option>
+                  <option>IGCSE</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Subjects</label>
+                <input type="text" class="form-control" id="subjects" maxlength="150"
+                       placeholder="e.g. Maths, Science, English">
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Blood Group</label>
+                <select class="form-select" id="blood_group">
+                  <option value="">Select</option>
+                  <option>A+</option><option>A-</option>
+                  <option>B+</option><option>B-</option>
+                  <option>AB+</option><option>AB-</option>
+                  <option>O+</option><option>O-</option>
+                </select>
+              </div>
+              <div class="col-md-4">
                 <label class="form-label">Registration Date *</label>
                 <input type="date" class="form-control" id="registration_date" required>
               </div>
 
               <div class="col-12">
                 <label class="form-label">Address</label>
-                <textarea class="form-control" id="address" rows="2" maxlength="500"></textarea>
+                <textarea class="form-control" id="address" rows="2" maxlength="500"
+                          placeholder="House / building / street"></textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Society Name</label>
+                <input type="text" class="form-control" id="society_name" maxlength="150"
+                       placeholder="e.g. Green Valley Society">
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label">Mother's Name</label>
+                <input type="text" class="form-control" id="mother_name" maxlength="100">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Mother's Mobile Number</label>
+                <input type="text" class="form-control" id="mother_mobile" maxlength="20">
               </div>
 
               <div class="col-md-6">

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fee Master · vipraalearning</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-wrapper">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="card table-card fade-up">
+        <div class="table-card-header">
+          <h6>Fee Master Configuration</h6>
+          <p class="mb-0 text-muted" style="font-size:0.85rem">Update base monthly rates here. Changes apply to future enrollments.</p>
+        </div>
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Class</th><th>Board</th><th>Pricing Mode</th><th>Subject Key</th><th>Monthly Rate (₹)</th><th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody id="masterBody">
+              <tr><td colspan="6"><div class="skeleton"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      buildLayout({ active: 'fee-master.html', title: 'Fee Master', subtitle: 'Admin Settings' });
+      loadMaster();
+    });
+
+    async function loadMaster() {
+      const body = document.getElementById('masterBody');
+      try {
+        const rules = await apiRequest('/billing/master');
+        body.innerHTML = rules.map(r => `
+          <tr>
+            <td><strong>Class ${r.class_level}</strong></td>
+            <td>${r.board}</td>
+            <td><span class="badge-soft neutral">${r.pricing_mode}</span></td>
+            <td>${r.subject_key || '—'}</td>
+            <td>
+              <input type="number" class="form-control form-control-sm" id="rate_${r.id}" value="${r.monthly_rate}" style="max-width:120px">
+            </td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-primary" onclick="saveRate(${r.id})">Save</button>
+            </td>
+          </tr>
+        `).join('');
+        refreshIcons();
+      } catch (err) { toast(err.message, 'error'); }
+    }
+
+    async function saveRate(id) {
+      const val = document.getElementById(`rate_${id}`).value;
+      try {
+        await apiRequest(`/billing/master/${id}`, { method: 'PUT', body: { monthly_rate: Number(val) } });
+        toast('Rate updated');
+      } catch (err) { toast(err.message, 'error'); }
+    }
+  </script>
+</body>
+</html>

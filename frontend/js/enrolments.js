@@ -161,8 +161,8 @@ async function openEnrolModal() {
     courses = await apiRequest('/courses/active');
     const sel = document.getElementById('courseSelect');
     sel.innerHTML = '<option value="">— Choose a course —</option>' +
-      courses.map(c => `<option value="${c.id}" data-fee="${c.fee}">
-        ${escapeHtml(c.course_code)} — ${escapeHtml(c.name)} (${formatCurrency(c.fee)})
+      courses.map(c => `<option value="${c.id}" data-monthly_fee="${c.monthly_fee}">
+        ${escapeHtml(c.course_code)} — ${escapeHtml(c.name)} (${formatCurrency(c.monthly_fee)}/mo)
       </option>`).join('');
   } catch (err) { toast(err.message, 'error'); }
 }
@@ -172,8 +172,7 @@ async function onCourseChange(e) {
   const courseId = e.target.value;
   const batchSel = document.getElementById('batchSelect');
   const hint = document.getElementById('batchHint');
-  const feeInput = document.getElementById('course_fee');
-
+  
   if (!courseId) {
     batchSel.innerHTML = '<option value="">Select a course first</option>';
     batchSel.disabled = true;
@@ -182,7 +181,8 @@ async function onCourseChange(e) {
   }
 
   const opt = e.target.selectedOptions[0];
-  feeInput.value = opt.dataset.fee || 0;
+  document.getElementById('monthly_fee').value = opt.dataset.monthly_fee || 0;
+  document.getElementById('course_fee').value = 0; // Reset upfront fee
   recalcAmount();
 
   batchSel.disabled = true;
@@ -229,7 +229,7 @@ async function saveEnrolment(e) {
   const batchId = document.getElementById('batchSelect').value;
   const courseId = document.getElementById('courseSelect').value;
   const enrolmentDate = document.getElementById('enrolment_date').value;
-  const fee = parseFloat(document.getElementById('course_fee').value);
+  const fee = parseFloat(document.getElementById('course_fee').value) || 0;
   const discount = parseFloat(document.getElementById('discount').value) || 0;
   const monthlyFee = parseFloat(document.getElementById('monthly_fee').value) || 0;
 
@@ -242,8 +242,6 @@ async function saveEnrolment(e) {
   if (!courseId) return fail('Please select a course.');
   if (!batchId) return fail('Please select a batch.');
   if (!enrolmentDate) return fail('Please enter an enrolment date.');
-  if (isNaN(fee) || fee < 0) return fail('Please enter a valid course fee.');
-  if (discount > fee) return fail('Discount cannot exceed the course fee.');
 
   const btn = document.getElementById('saveEnrolBtn');
   btn.disabled = true;

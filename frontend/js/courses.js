@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function loadCourses() {
   const body = document.getElementById('coursesBody');
-  body.innerHTML = `<tr><td colspan="7"><div class="skeleton"></div></td></tr>`;
+  body.innerHTML = `<tr><td colspan="9"><div class="skeleton"></div></td></tr>`;
 
   try {
     const qs = new URLSearchParams({
@@ -42,7 +42,7 @@ async function loadCourses() {
       `${res.pagination.total} course${res.pagination.total !== 1 ? 's' : ''} found`;
 
     if (!res.data.length) {
-      body.innerHTML = `<tr><td colspan="7">
+      body.innerHTML = `<tr><td colspan="9">
         <div class="empty-state"><i data-lucide="book-open"></i><p>No courses found.</p></div>
       </td></tr>`;
       document.getElementById('pagination').innerHTML = '';
@@ -54,11 +54,13 @@ async function loadCourses() {
       <tr>
         <td>
           <div style="font-weight:600">${escapeHtml(c.name)}</div>
-          <small style="color:var(--text-muted)">${escapeHtml((c.description || '').slice(0, 55))}${(c.description || '').length > 55 ? '…' : ''}</small>
+          <small style="color:var(--text-muted)">${escapeHtml((c.description || '').slice(0, 30))}${(c.description || '').length > 30 ? '…' : ''}</small>
         </td>
         <td><span class="badge-soft neutral">${escapeHtml(c.course_code)}</span></td>
-        <td>${escapeHtml(c.duration)}</td>
-        <td style="font-weight:700">${formatCurrency(c.fee)}</td>
+        <td>${escapeHtml(c.grade || '—')}</td>
+        <td>${escapeHtml(c.board || '—')}</td>
+        <td>${escapeHtml(c.subject || '—')}</td>
+        <td style="font-weight:700">${formatCurrency(c.monthly_fee)}</td>
         <td>${c.batch_count}</td>
         <td>${statusBadge(c.status)}</td>
         <td class="text-end">
@@ -70,7 +72,7 @@ async function loadCourses() {
     renderPagination('pagination', res.pagination, (p) => { currentPage = p; loadCourses(); });
     refreshIcons();
   } catch (err) {
-    body.innerHTML = `<tr><td colspan="7"><div class="empty-state"><p>${escapeHtml(err.message)}</p></div></td></tr>`;
+    body.innerHTML = `<tr><td colspan="9"><div class="empty-state"><p>${escapeHtml(err.message)}</p></div></td></tr>`;
     toast(err.message, 'error');
   }
 }
@@ -82,7 +84,7 @@ function openCourseModal(course = null) {
   document.getElementById('courseId').value = course ? course.id : '';
 
   if (course) {
-    ['course_code', 'name', 'duration', 'fee', 'description', 'status'].forEach(f => {
+    ['course_code', 'name', 'grade', 'board', 'subject', 'monthly_fee', 'description', 'status'].forEach(f => {
       const el = document.getElementById(f);
       if (el) el.value = course[f] ?? '';
     });
@@ -107,8 +109,10 @@ async function saveCourse(e) {
   const payload = {
     course_code: document.getElementById('course_code').value.trim(),
     name: document.getElementById('name').value.trim(),
-    duration: document.getElementById('duration').value.trim(),
-    fee: parseFloat(document.getElementById('fee').value) || 0,
+    grade: document.getElementById('grade').value.trim(),
+    board: document.getElementById('board').value,
+    subject: document.getElementById('subject').value.trim(),
+    monthly_fee: parseFloat(document.getElementById('monthly_fee').value) || 0,
     description: document.getElementById('description').value.trim(),
     status: document.getElementById('status').value
   };

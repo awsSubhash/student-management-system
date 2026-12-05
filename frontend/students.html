@@ -27,9 +27,14 @@
               <option value="Graduated">Graduated</option>
             </select>
           </div>
-          <button class="btn btn-primary" id="addStudentBtn">
-            <i data-lucide="plus" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px"></i>Add Student
-          </button>
+          <div class="d-flex gap-2">
+            <button class="btn btn-light border" id="bulkImportBtn">
+              <i data-lucide="upload" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px"></i>Bulk Import
+            </button>
+            <button class="btn btn-primary" id="addStudentBtn">
+              <i data-lucide="plus" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px"></i>Add Student
+            </button>
+          </div>
         </div>
 
         <div class="table-responsive">
@@ -37,7 +42,7 @@
             <thead>
               <tr>
                 <th>Student</th><th>Code</th><th>Gender</th><th>Mobile</th>
-                <th>Qualification</th><th>Registered</th><th>Status</th><th class="text-end">Actions</th>
+                <th>Grade</th><th>Registered</th><th>Status</th><th class="text-end">Actions</th>
               </tr>
             </thead>
             <tbody id="studentsBody">
@@ -56,7 +61,7 @@
 
   <!-- ============ Student Form Modal ============ -->
   <div class="modal fade" id="studentModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
           <h5 class="modal-title" id="studentModalTitle">Add Student</h5>
@@ -101,18 +106,59 @@
                 <input type="text" class="form-control" id="mobile" required maxlength="20">
               </div>
 
-              <div class="col-md-6">
-                <label class="form-label">Qualification</label>
-                <input type="text" class="form-control" id="qualification" maxlength="150">
+              <div class="col-md-4">
+                <label class="form-label">Grade</label>
+                <input type="text" class="form-control" id="grade" maxlength="50"
+                       placeholder="e.g. 8th / 10th / Grade 5">
               </div>
-              <div class="col-md-6">
+              <div class="col-md-4">
+                <label class="form-label">Board</label>
+                <select class="form-select" id="board">
+                  <option value="">Select</option>
+                  <option>CBSE</option><option>ICSE</option>
+                  <option>State Board</option><option>IB</option>
+                  <option>IGCSE</option><option>Other</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Subjects</label>
+                <input type="text" class="form-control" id="subjects" maxlength="150"
+                       placeholder="e.g. Maths, Science, English">
+              </div>
+
+              <div class="col-md-4">
+                <label class="form-label">Blood Group</label>
+                <select class="form-select" id="blood_group">
+                  <option value="">Select</option>
+                  <option>A+</option><option>A-</option>
+                  <option>B+</option><option>B-</option>
+                  <option>AB+</option><option>AB-</option>
+                  <option>O+</option><option>O-</option>
+                </select>
+              </div>
+              <div class="col-md-4">
                 <label class="form-label">Registration Date *</label>
                 <input type="date" class="form-control" id="registration_date" required>
               </div>
 
               <div class="col-12">
                 <label class="form-label">Address</label>
-                <textarea class="form-control" id="address" rows="2" maxlength="500"></textarea>
+                <textarea class="form-control" id="address" rows="2" maxlength="500"
+                          placeholder="House / building / street"></textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Society Name</label>
+                <input type="text" class="form-control" id="society_name" maxlength="150"
+                       placeholder="e.g. Green Valley Society">
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label">Mother's Name</label>
+                <input type="text" class="form-control" id="mother_name" maxlength="100">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Mother's Mobile Number</label>
+                <input type="text" class="form-control" id="mother_mobile" maxlength="20">
               </div>
 
               <div class="col-md-6">
@@ -144,6 +190,110 @@
             <button type="submit" class="btn btn-primary" id="saveStudentBtn">Save Student</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Bulk Import Modal ============ -->
+  <div class="modal fade" id="bulkImportModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Bulk Import Students</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+
+          <!-- STEP 1: Input -->
+          <div id="bulkStep1">
+            <div class="p-3 mb-3" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;font-size:.85rem">
+              <strong>How to import:</strong>
+              <ol class="mb-0 mt-2" style="padding-left:18px">
+                <li>Download the template, fill it in Excel / Google Sheets.</li>
+                <li>Save or export as <strong>CSV</strong>.</li>
+                <li>Upload the file below (or paste the CSV contents).</li>
+                <li>Review the preview, then click Import.</li>
+              </ol>
+            </div>
+
+            <button class="btn btn-light border w-100 mb-3" id="downloadTemplateBtn">
+              <i data-lucide="download" style="width:15px;height:15px;vertical-align:-2px;margin-right:4px"></i>
+              Download CSV Template
+            </button>
+
+            <div class="mb-3">
+              <label class="form-label">Upload CSV file</label>
+              <input type="file" class="form-control" id="bulkFile" accept=".csv,text/csv">
+            </div>
+
+            <div class="text-center mb-3" style="color:var(--text-muted);font-size:.8rem">— OR —</div>
+
+            <div class="mb-3">
+              <label class="form-label">Paste CSV data</label>
+              <textarea class="form-control" id="bulkPaste" rows="5"
+                        style="font-family:monospace;font-size:.78rem"
+                        placeholder="name,email,gender,dob,mobile,grade,board,subjects,blood_group,address,society_name,mother_name,mother_mobile,parent_name,parent_mobile,registration_date,status"></textarea>
+            </div>
+
+            <div id="bulkError" class="alert alert-danger py-2 px-3 d-none"
+                 style="font-size:.82rem;border-radius:11px"></div>
+
+            <button class="btn btn-primary w-100" id="parseBtn">Preview Data</button>
+          </div>
+
+          <!-- STEP 2: Preview -->
+          <div id="bulkStep2" class="d-none">
+            <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+              <div>
+                <h6 class="mb-1" style="font-weight:700">Preview</h6>
+                <div style="font-size:.8rem">
+                  <span id="bulkValidCount" class="badge-soft success"></span>
+                  <span id="bulkInvalidCount" class="badge-soft danger" style="margin-left:4px"></span>
+                </div>
+              </div>
+              <button class="btn btn-sm btn-light border" id="backToStep1Btn">
+                <i data-lucide="arrow-left" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px"></i>
+                Change Data
+              </button>
+            </div>
+
+            <div class="table-responsive" style="max-height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:12px">
+              <table class="table table-sm" style="font-size:.8rem;margin:0">
+                <thead style="position:sticky;top:0;background:var(--surface-2);z-index:2">
+                  <tr><th>#</th><th>Name</th><th>Email</th><th>Gender</th><th>DOB</th><th>Mobile</th><th>Status</th></tr>
+                </thead>
+                <tbody id="bulkPreviewBody"></tbody>
+              </table>
+            </div>
+
+            <div id="bulkImportError" class="alert alert-danger py-2 px-3 d-none mt-3"
+                 style="font-size:.82rem;border-radius:11px"></div>
+
+            <button class="btn btn-primary w-100 mt-3" id="importBtn">Import Valid Rows</button>
+          </div>
+
+          <!-- STEP 3: Results -->
+          <div id="bulkStep3" class="d-none">
+            <div class="text-center py-4">
+              <div id="bulkResultIcon" style="font-size:2.8rem;margin-bottom:8px"></div>
+              <h4 id="bulkResultTitle" style="font-weight:800"></h4>
+              <p id="bulkResultSubtitle" style="color:var(--text-muted);margin:0"></p>
+            </div>
+
+            <div class="table-responsive" style="max-height:400px;overflow-y:auto;border:1px solid var(--border);border-radius:12px">
+              <table class="table table-sm" style="font-size:.8rem;margin:0">
+                <thead style="position:sticky;top:0;background:var(--surface-2);z-index:2">
+                  <tr><th>#</th><th>Student</th><th>Result</th><th>Details</th></tr>
+                </thead>
+                <tbody id="bulkResultsBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer" id="bulkFooter">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+        </div>
       </div>
     </div>
   </div>
