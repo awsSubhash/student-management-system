@@ -88,7 +88,6 @@ router.post('/bulk-import', protect, asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Maximum 500 students per import' });
   }
 
-  /* 1. Validate + normalise each row */
   const prepared = students.map((raw, i) => {
     const row = i + 1;
     const name = str(raw.name);
@@ -114,7 +113,6 @@ router.post('/bulk-import', protect, asyncHandler(async (req, res) => {
     return { row, raw, name, email, gender, dob, mobile, errors, valid: errors.length === 0 };
   });
 
-  /* 2. Cross-row duplicate email check */
   const seen = new Set();
   prepared.forEach(p => {
     if (!p.valid) return;
@@ -126,7 +124,6 @@ router.post('/bulk-import', protect, asyncHandler(async (req, res) => {
     }
   });
 
-  /* 3. DB duplicate email check (single query) */
   const emails = prepared.filter(p => p.valid).map(p => p.email);
   if (emails.length) {
     const existing = await Student.find({ email: { $in: emails } }).select('email');
@@ -139,7 +136,6 @@ router.post('/bulk-import', protect, asyncHandler(async (req, res) => {
     });
   }
 
-  /* 4. Reserve IDs and codes in bulk */
   const validRows = prepared.filter(p => p.valid);
   let ids = [], codes = [];
   if (validRows.length) {
@@ -159,7 +155,6 @@ router.post('/bulk-import', protect, asyncHandler(async (req, res) => {
     codes = Array.from({ length: validRows.length }, (_, i) => `STU-${String(codeStart + i).padStart(4, '0')}`);
   }
 
-  /* 5. Insert valid rows */
   const results = [];
   let created = 0, failed = 0;
 
@@ -235,7 +230,6 @@ router.post('/bulk-import', protect, asyncHandler(async (req, res) => {
     }
   }
 
-  /* 6. Add all invalid rows to results */
   prepared.forEach(p => {
     if (!p.valid) {
       results.push({
@@ -269,6 +263,7 @@ router.get('/:id', protect, asyncHandler(async (req, res) => {
     enrolment_date: e.enrolment_date,
     final_amount: e.final_amount,
     monthly_fee: e.monthly_fee || 0,
+    fee_cycle: e.fee_cycle || 3,
     status: e.status,
     course_name: e.course?.name || null,
     course_code: e.course?.course_code || null,
@@ -370,15 +365,15 @@ router.delete('/:id', protect, asyncHandler(async (req, res) => {
   const student = await Student.findOne({ id });
   if (!student) return res.status(404).json({ message: 'Student not found' });
 
-  const active = await Enrolment.find({ student_id: id, status: 'Active' }).select('batch_id');
-  await Promise.all(active.map(e =>
-    Batch.updateOne({ id: e.batch_id }, { $inc: { enrolled_count: -1 } })
-  ));
+  // Free seats for active enrolments
+  const activeEnrolments = await Enrolment.find({ student_id: id, status: 'Active' });
+  for (const enr of activeEnrolments) {
+    await Batch.updateOne({ id: enr.batch_id }, { $inc: { enrolled_count: -1 } });
+  }
 
-  await FeeInvoice.deleteMany({ student_id: id });
   await Enrolment.deleteMany({ student_id: id });
-  await Student.deleteOne({ id });
   deletePhotoFile(student.photo);
+  await Student.deleteOne({ id });
 
   res.json({ message: 'Student deleted successfully' });
 }));

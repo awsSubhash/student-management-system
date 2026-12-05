@@ -4,10 +4,11 @@ const Enrolment = require('../models/Enrolment');
 const Student = require('../models/Student');
 const Course = require('../models/Course');
 const Batch = require('../models/Batch');
+const FeeEnrollment = require('../models/FeeEnrollment');
+const Invoice = require('../models/Invoice');
 const asyncHandler = require('../utils/asyncHandler');
 const { protect } = require('../middleware/auth');
 const { nextId, nextCode } = require('../utils/counters');
-const feeScheduler = require('../utils/feeScheduler');
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -18,7 +19,8 @@ const validators = [
   body('enrolment_date').isISO8601().withMessage('Enrolment date is invalid'),
   body('course_fee').isFloat({ min: 0 }).withMessage('Course fee is invalid'),
   body('discount').optional().isFloat({ min: 0 }).withMessage('Discount is invalid'),
-  body('monthly_fee').optional().isFloat({ min: 0 }).withMessage('Monthly fee is invalid')
+  body('monthly_fee').optional().isFloat({ min: 0 }).withMessage('Monthly fee is invalid'),
+  body('fee_cycle').optional().isIn([3, 6, 10]).withMessage('Fee cycle must be 3, 6 or 10 months')
 ];
 
 const checkValidation = (req, res) => {
@@ -34,6 +36,12 @@ const parseIntParam = (raw) => {
   const n = parseInt(raw, 10);
   return Number.isNaN(n) ? null : n;
 };
+
+function addMonthsDate(dateStr, months) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setMonth(d.getMonth() + months);
+  return d;
+}
 
 /* ---------------- LIST ---------------- */
 router.get('/', protect, asyncHandler(async (req, res) => {
@@ -78,6 +86,7 @@ router.get('/', protect, asyncHandler(async (req, res) => {
     discount: e.discount,
     final_amount: e.final_amount,
     monthly_fee: e.monthly_fee || 0,
+    fee_cycle: e.fee_cycle || 3,
     status: e.status,
     student_name: e.student?.name || null,
     student_code: e.student?.student_code || null,
@@ -105,6 +114,9 @@ router.post('/', protect, validators, asyncHandler(async (req, res) => {
   const fee = Number(req.body.course_fee);
   const discount = Number(req.body.discount) || 0;
   const monthlyFee = Number(req.body.monthly_fee) || 0;
+  const feeCycle = [3, 6, 10].includes(Number(req.body.fee_cycle))
+    ? Number(req.body.fee_cycle)
+    : 3;
 
   if (discount > fee) {
     return res.status(400).json({ message: 'Discount cannot exceed the course fee' });
@@ -164,6 +176,7 @@ router.post('/', protect, validators, asyncHandler(async (req, res) => {
       discount,
       final_amount: finalAmount,
       monthly_fee: monthlyFee,
+      fee_cycle: feeCycle,
       status: 'Active'
     });
   } catch (err) {
@@ -174,13 +187,76 @@ router.post('/', protect, validators, asyncHandler(async (req, res) => {
     throw err;
   }
 
-  /* Auto-generate first fee invoice if monthly_fee is set */
+  /* ---------- Create PENDING fee invoice in billing system ---------- */
   let feesGenerated = 0;
   if (monthlyFee > 0) {
     try {
-      feesGenerated = await feeScheduler.generateInvoicesForEnrolment(enrolment);
+      const cycleAmount = Math.round(monthlyFee * feeCycle * 100) / 100;
+      const tenureCode = feeCycle === 3 ? '3M' : feeCycle === 6 ? '6M' : 'FULL';
+      const discountPct = feeCycle === 6 ? 0.05 : feeCycle === 10 ? 0.08 : 0;
+      const tenureDiscount = Math.round(cycleAmount * discountPct * 100) / 100;
+      const taxable = cycleAmount - tenureDiscount;
+      const grandTotal = taxable; // no GST by default on auto-enrol invoice
+      const nextBilling = addMonthsDate(enrolmentDate, feeCycle);
+
+      // Create / reuse FeeEnrollment
+      let feeEnr = await FeeEnrollment.findOne({ student_id: studentId, status: 'ACTIVE' });
+      if (!feeEnr) {
+        feeEnr = await FeeEnrollment.create({
+          id: await nextId('feeEnrollmentId'),
+          student_id: studentId,
+          academic_year: new Date().getFullYear() + '-' + (new Date().getFullYear() + 1),
+          class_level: student.grade || course.name || 'N/A',
+          board: student.board || 'ALL',
+          selected_subjects: student.subjects ? [student.subjects] : [],
+          locked_monthly_rate: monthlyFee,
+          tenure_code: tenureCode,
+          discount_pct: discountPct,
+          gst_enabled: false,
+          manual_scholarship: 0,
+          start_date: new Date(enrolmentDate + 'T00:00:00'),
+          next_billing_date: nextBilling,
+          status: 'ACTIVE'
+        });
+      } else {
+        // update next billing if needed
+        await FeeEnrollment.updateOne(
+          { id: feeEnr.id },
+          {
+            locked_monthly_rate: monthlyFee,
+            tenure_code: tenureCode,
+            discount_pct: discountPct,
+            next_billing_date: nextBilling
+          }
+        );
+      }
+
+      // Create UNPAID Invoice (this is what shows in Fee History)
+      const invId = await nextId('invoiceId');
+      const invNo = await nextCode('invoiceCode', 'RCPT', 4);
+
+      await Invoice.create({
+        id: invId,
+        invoice_no: invNo,
+        enrollment_id: feeEnr.id,
+        student_id: studentId,
+        gross_amount: cycleAmount,
+        tenure_discount: tenureDiscount,
+        manual_scholarship: 0,
+        taxable_amount: taxable,
+        cgst_amount: 0,
+        sgst_amount: 0,
+        grand_total: grandTotal,
+        amount_paid: 0,
+        balance_due: grandTotal,
+        due_date: new Date(enrolmentDate + 'T00:00:00'),
+        status: 'UNPAID',
+        type: 'STANDARD'
+      });
+
+      feesGenerated = 1;
     } catch (e) {
-      console.error('First invoice generation failed:', e.message);
+      console.error('Pending fee invoice creation failed:', e.message);
     }
   }
 
@@ -198,6 +274,7 @@ router.post('/', protect, validators, asyncHandler(async (req, res) => {
     discount: populated.discount,
     final_amount: populated.final_amount,
     monthly_fee: populated.monthly_fee || 0,
+    fee_cycle: populated.fee_cycle || 3,
     status: populated.status,
     student_name: populated.student?.name,
     student_code: populated.student?.student_code,

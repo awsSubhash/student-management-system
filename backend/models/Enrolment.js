@@ -10,7 +10,8 @@ const EnrolmentSchema = new mongoose.Schema({
   course_fee:     { type: Number, required: true, min: 0 },
   discount:       { type: Number, required: true, min: 0, default: 0 },
   final_amount:   { type: Number, required: true, min: 0 },
-  monthly_fee:    { type: Number, min: 0, default: 0 },   // ← 0 = no recurring billing
+  monthly_fee:    { type: Number, min: 0, default: 0 },
+  fee_cycle:      { type: Number, enum: [3, 6, 10], default: 3 },
   status:         { type: String, enum: ['Active', 'Completed', 'Cancelled'], default: 'Active' }
 }, {
   id: false,
